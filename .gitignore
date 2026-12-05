@@ -1,2 +1,9 @@
 .DS_Store
 .vendor
+# Maven build output
+target/
+
+# IntelliJ IDEA project files
+.idea/
+*.iml
+/backend/.venv/
