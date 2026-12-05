@@ -53,3 +53,17 @@
   [notes/es_clp_analysis.md](notes/es_clp_analysis.md)
 - Пример запуска МЛВ и разбор результатов:
   [notes/mlv_run_example.md](notes/mlv_run_example.md)
+
+### Запуск backend с CLIPS
+
+Для загрузки базы правил Java запускает Python с нативным движком CLIPS через clipspy.
+Из корня проекта в PowerShell (Python 3.12, JDK 17+, Maven):
+
+```powershell
+& "$env:LOCALAPPDATA/Programs/Python/Python312/python.exe" -m venv backend/.venv
+& backend/.venv/Scripts/python.exe -m pip install clipspy==1.0.6
+$env:CLIPS_PYTHON = (Resolve-Path backend/.venv/Scripts/python.exe).Path
+mvn -f backend/pom.xml spring-boot:run
+```
+
+При старте backend проверяет загрузку правил из JAR. Для каждой проверки создаётся отдельная среда CLIPS с фактами формы вместо демонстрационных данных. После проверки признаков угроз CLIPS формирует вердикты по обнаруженным атакам и заданной политике сервиса. Учебная шкала безопасности начинается со 100 баллов. За каждый отдельный тип подтверждённой атаки CLIPS вычитает 20, 25 или 30 баллов при низкой, средней или высокой критичности узла соответственно. Нижняя граница — 0. Оценки A+, B и C начинаются с 85, 65 и 40 баллов соответственно, ниже 40 — D.

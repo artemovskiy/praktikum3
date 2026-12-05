@@ -663,3 +663,60 @@
   (printout t "  Действие: " ?a crlf)
   (printout t "  Причина: " ?r crlf)
 )
+; Conditional stages advance after all applicable higher-priority rules.
+(defrule advance-optional-stage
+  (declare (salience -5))
+  ?stage <- (analysis-stage (n ?n&:(member$ ?n (create$ 5 6 7 8 9 10 11 12 13 14 15 16 18 19 20 21 24 25 26 27 29 31 33 35 38 39))))
+  =>
+  (modify ?stage (n (+ ?n 1))))
+
+(defrule compute-medium-risk
+  ?stage <- (analysis-stage (n 22))
+  (context (key severity) (value medium))
+  =>
+  (assert (context (key risk) (value medium)))
+  (modify ?stage (n 23)))
+
+(defrule block-application-attack
+  (declare (salience 20))
+  ?stage <- (analysis-stage (n 29))
+  (threat-indicator (type app-attack))
+  =>
+  (assert (security-verdict (target http) (action block) (level high) (reason "sql-injection")))
+  (assert (candidate-action (service http) (action block) (reason "sql-injection")))
+  (modify ?stage (n 30)))
+
+(defrule deny-by-policy
+  ?stage <- (analysis-stage (n ?n))
+  (policy (service ?service) (value deny))
+  (test (or (and (= ?n 29) (eq ?service http))
+            (and (= ?n 31) (eq ?service ssh))
+            (and (= ?n 33) (eq ?service dns))))
+  =>
+  (assert (security-verdict (target ?service) (action deny) (level medium) (reason "policy-deny")))
+  (modify ?stage (n (+ ?n 1))))
+
+(defrule recommend-routine-monitoring
+  (analysis-stage (n 47))
+  (not (candidate-action))
+  =>
+  (assert (candidate-action (service network) (action monitor) (reason "continuous-monitoring"))))
+(deftemplate assessment-score
+  (slot value (type INTEGER))
+  (slot grade))
+
+(defrule score-assessed-node
+  (analysis-stage (n 47))
+  (network-node (id ?node) (criticality ?criticality))
+  =>
+  (bind ?attacks (create$))
+  (do-for-all-facts ((?indicator threat-indicator))
+    (and (eq ?indicator:dst ?node)
+         (member$ ?indicator:type (create$ ddos-attack brute-force-attack port-scan-attack dns-tunnel-attack app-attack))
+         (not (member$ ?indicator:type ?attacks)))
+    (bind ?attacks (create$ ?attacks ?indicator:type)))
+  (bind ?penalty (switch ?criticality (case high then 30) (case medium then 25) (default 20)))
+  (bind ?score (max 0 (- 100 (* ?penalty (length$ ?attacks)))))
+  (bind ?grade (if (>= ?score 85) then A+ else
+               (if (>= ?score 65) then B else (if (>= ?score 40) then C else D))))
+  (assert (assessment-score (value ?score) (grade ?grade))))
